@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  coffee-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coffee-industry-agent
+    volumes:
+      - ./output:/app/output
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+
