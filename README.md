@@ -129,6 +129,7 @@ The application will:
 2. Process and rank articles
 3. Generate both Markdown and HTML reports
 4. Save outputs to the `output/` directory
+5. Print the total elapsed runtime once execution finishes (helpful for monitoring performance improvements)
 
 ### 5.2. Running with Docker
 
