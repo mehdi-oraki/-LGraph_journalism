@@ -8,7 +8,9 @@ services:
     container_name: coffee-industry-agent
     volumes:
       - ./output:/app/output
-    restart: unless-stopped
+    #restart:  unless-stopped
+    restart:  no
+    #command: tail -f /dev/null
     environment:
       - PYTHONUNBUFFERED=1
 
