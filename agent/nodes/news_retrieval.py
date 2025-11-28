@@ -1,10 +1,10 @@
 """Node for retrieving trending coffee industry intelligence"""
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import asyncio
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from agent.utils.web_scraper import parse_rss_feed
+from agent.utils.web_scraper import parse_rss_feed_async
 
 TOPIC_WEIGHTS = {
     "price": 1.0,
@@ -233,63 +233,63 @@ def _select_suggestion(items: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return suggestion
 
 
-def _fetch_single_feed(
+async def _fetch_single_feed_async(
     config: Dict[str, Any]
 ) -> Tuple[str, str, List[Dict[str, Any]]]:
     """
-    Fetch articles from a single RSS feed.
+    Fetch articles from a single RSS feed asynchronously.
     Returns: (source_name, source_url, articles)
     """
     source_name = config["name"]
     source_url = config["url"]
     
     try:
-        articles = parse_rss_feed(source_url, limit=15)
+        articles = await parse_rss_feed_async(source_url, limit=15)
         return source_name, source_url, articles
     except Exception as e:
         print(f"Error fetching {source_name}: {e}")
         return source_name, source_url, []
 
 
-def retrieve_coffee_news(state: Dict[str, Any]) -> Dict[str, Any]:
+async def retrieve_coffee_news(state: Dict[str, Any]) -> Dict[str, Any]:
     """
     Retrieve top 10 trending coffee stories with guaranteed price/climate coverage.
-    Uses parallel fetching to significantly improve performance.
+    Uses async/await with asyncio.gather for maximum performance.
     """
     collected: List[Dict[str, Any]] = []
     seen_signatures = set()
     sources: List[str] = []
 
-    # Fetch all RSS feeds in parallel using ThreadPoolExecutor
-    print(f"Fetching {len(SOURCE_CONFIGS)} RSS feeds in parallel...")
-    with ThreadPoolExecutor(max_workers=len(SOURCE_CONFIGS)) as executor:
-        # Submit all feed fetching tasks
-        future_to_config = {
-            executor.submit(_fetch_single_feed, config): config
-            for config in SOURCE_CONFIGS
-        }
+    # Fetch all RSS feeds in parallel using asyncio.gather
+    print(f"Fetching {len(SOURCE_CONFIGS)} RSS feeds asynchronously...")
+    tasks = [_fetch_single_feed_async(config) for config in SOURCE_CONFIGS]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    
+    # Process completed feeds
+    for idx, result in enumerate(results):
+        config = SOURCE_CONFIGS[idx]
+        if isinstance(result, Exception):
+            print(f"Error processing feed {config['name']}: {result}")
+            continue
         
-        # Process completed feeds as they finish
-        for future in as_completed(future_to_config):
-            config = future_to_config[future]
-            try:
-                source_name, source_url, articles = future.result()
-                sources.append(source_url)
-                
-                # Process articles from this feed
-                for entry in articles:
-                    url = entry.get("link")
-                    title = (entry.get("title") or "").strip().lower()
-                    signature = (url or "") + "|" + title
-                    if not url or signature in seen_signatures:
-                        continue
-                    article = _build_article(entry, source_name, config["topic"])
-                    collected.append(article)
-                    seen_signatures.add(signature)
-            except Exception as e:
-                print(f"Error processing feed {config['name']}: {e}")
-                # Continue with other feeds even if one fails
-                continue
+        try:
+            source_name, source_url, articles = result
+            sources.append(source_url)
+            
+            # Process articles from this feed
+            for entry in articles:
+                url = entry.get("link")
+                title = (entry.get("title") or "").strip().lower()
+                signature = (url or "") + "|" + title
+                if not url or signature in seen_signatures:
+                    continue
+                article = _build_article(entry, source_name, config["topic"])
+                collected.append(article)
+                seen_signatures.add(signature)
+        except Exception as e:
+            print(f"Error processing feed {config['name']}: {e}")
+            # Continue with other feeds even if one fails
+            continue
 
     if not collected:
         raise RuntimeError("No coffee intelligence could be collected from RSS sources.")

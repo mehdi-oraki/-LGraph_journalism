@@ -1,9 +1,11 @@
 """Web scraping utilities for coffee intelligence gathering"""
 
+import asyncio
 import random
 import time
 from typing import List, Dict, Any, Optional
 
+import aiohttp
 import feedparser
 import requests
 from bs4 import BeautifulSoup
@@ -53,8 +55,43 @@ def _extract_image(entry: Any) -> Optional[str]:
     return None
 
 
+async def parse_rss_feed_async(url: str, limit: int = 15) -> List[Dict[str, Any]]:
+    """Parse RSS feed asynchronously and return structured news items with metadata."""
+    try:
+        headers = {"User-Agent": get_user_agent()}
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                content = await response.read()
+                feed = feedparser.parse(content)
+                articles: List[Dict[str, Any]] = []
+                for entry in feed.entries[:limit]:
+                    image_url = _extract_image(entry)
+                    published_struct = entry.get("published_parsed")
+                    published_ts = (
+                        int(time.mktime(published_struct)) if published_struct else None
+                    )
+                    raw_summary = entry.get("summary", entry.get("description", "")) or ""
+                    clean_summary = BeautifulSoup(raw_summary, "html.parser").get_text(
+                        " ", strip=True
+                    )
+                    articles.append(
+                        {
+                            "title": entry.get("title", ""),
+                            "link": entry.get("link", ""),
+                            "summary": clean_summary,
+                            "published": entry.get("published", ""),
+                            "published_ts": published_ts,
+                            "image_url": image_url,
+                        }
+                    )
+                return articles
+    except Exception as e:
+        print(f"Error parsing RSS feed {url}: {e}")
+        return []
+
+
 def parse_rss_feed(url: str, limit: int = 15) -> List[Dict[str, Any]]:
-    """Parse RSS feed and return structured news items with metadata."""
+    """Parse RSS feed synchronously (backward compatibility)."""
     try:
         feed = feedparser.parse(url)
         articles: List[Dict[str, Any]] = []

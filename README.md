@@ -1,6 +1,6 @@
 <h1 align="center">AI-Coffee Ecosystem Core</h1>
 
-A strategic agentic workflow that fuses commodity intelligence, climate risk signals, brewing innovations, and social sentiment into one vibrant HTML/Markdown briefing. All signals are sourced from completely free, publicly available RSS feeds—no API keys, subscriptions, or paywalls.
+A strategic Asynchronous Programming in LangGraph agentic workflow that fuses commodity intelligence, climate risk signals, brewing innovations, and social sentiment into one vibrant HTML/Markdown briefing. All signals are sourced from completely free, publicly available RSS feeds—no API keys, subscriptions, or paywalls.
 
 ## Table of Contents
 

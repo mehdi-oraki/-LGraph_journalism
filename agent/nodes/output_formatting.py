@@ -1,6 +1,8 @@
 """Node for formatting final output report"""
 
+import asyncio
 import os
+import aiofiles
 from datetime import datetime
 from html import escape
 from typing import Any, Dict, List
@@ -272,9 +274,10 @@ def _build_html(
     return "\n".join(lines)
 
 
-def format_output(state: Dict[str, Any]) -> Dict[str, Any]:
+async def format_output(state: Dict[str, Any]) -> Dict[str, Any]:
     """
     Format final markdown and HTML reports listing top 10 coffee news stories.
+    Uses async file I/O for better performance.
     """
     news_items = state.get("news_items", [])
     news_sources = state.get("news_sources", [])
@@ -291,11 +294,16 @@ def format_output(state: Dict[str, Any]) -> Dict[str, Any]:
     report_path = "output/coffee_industry_report.md"
     report_html_path = "output/coffee_industry_report.html"
 
-    with open(report_path, "w", encoding="utf-8") as f_md:
-        f_md.write(markdown_report)
-
-    with open(report_html_path, "w", encoding="utf-8") as f_html:
-        f_html.write(html_report)
+    # Write files asynchronously in parallel
+    async def write_markdown():
+        async with aiofiles.open(report_path, "w", encoding="utf-8") as f_md:
+            await f_md.write(markdown_report)
+    
+    async def write_html():
+        async with aiofiles.open(report_html_path, "w", encoding="utf-8") as f_html:
+            await f_html.write(html_report)
+    
+    await asyncio.gather(write_markdown(), write_html())
 
     state["report_path"] = report_path
     state["report_html_path"] = report_html_path
